@@ -374,7 +374,11 @@ class CommandJob : public MzWatcherBackgroundJob
 
 public:
     CommandJob(const QString &program, const QStringList &arguments, Type type)
-        : program(program), arguments(arguments), jobType(type), useArgumentList(true) {}
+        : program(program), arguments(arguments), jobType(type), useArgumentList(true) {
+#ifdef Q_OS_WIN
+        if (program == "gsutil") fallbackProgram = "gsutil.cmd";
+#endif
+    }
     CommandJob(const QString &command, Type type)
         : program(command), jobType(type), useArgumentList(false) {}
 
@@ -407,6 +411,13 @@ public:
         } else {
             process.start(program);
         }
+        if (!process.waitForStarted() && !fallbackProgram.isEmpty()) {
+            if (useArgumentList) {
+                process.start(fallbackProgram, arguments);
+            } else {
+                process.start(fallbackProgram);
+            }
+        }
         if (!process.waitForStarted()) { emit finished(false); return; }
 
         while (!process.waitForFinished(100)) {
@@ -423,6 +434,7 @@ public:
 
 private:
     QString program;
+    QString fallbackProgram;
     QStringList arguments;
     MzWatcherBackgroundJob::Type jobType;
     bool useArgumentList;
