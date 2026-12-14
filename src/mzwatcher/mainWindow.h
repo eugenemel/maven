@@ -248,6 +248,7 @@ class MainWindow: public QMainWindow {
 					QLineEdit* keyFileEdit;
 					QLineEdit* localFilePathEdit;
 					QLineEdit* nameRegexEdit;
+					QPushButton* syncButton;
 					int watchTimerId = 0;
 					QHash<QString, WatchedFileState> watchedFiles;
 				};
@@ -265,7 +266,7 @@ class MainWindow: public QMainWindow {
 					QString localDirectory;
 					QString nameRegex;
 				};
-				void syncOtherTarget(const OtherSyncTarget &target);
+				void syncOtherTarget(const OtherSyncTarget &target, bool forceSync = false);
 				void uploadFileToOtherTarget(const OtherSyncTarget &target, const QString &filePath, const QString &objectPath, std::function<void(bool success)> onFinished = std::function<void(bool success)>());
 				void recordOtherSyncUpload(const QString &bucket, const QString &localDirectory, const QString &filePath, qint64 fileSize);
 				qint64 lookupOtherSyncUpload(const QString &bucket, const QString &filePath);

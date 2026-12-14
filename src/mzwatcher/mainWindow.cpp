@@ -171,6 +171,7 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent) {
         guiForm->clearLogButton->setToolTip(logFile.fileName());
 
         setStatus("Using Database: \"" + dbname + "\"");
+        guiForm->clearDatabaseButton->setToolTip(dbname);
         DB = QSqlDatabase::addDatabase("QSQLITE", dbname);
         DB.setDatabaseName(dbname);
         if (! DB.open()) {
@@ -234,6 +235,9 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
         if (keyEvent->key() == Qt::Key_Shift) {
             bool shiftHeld = event->type() == QEvent::KeyPress;
             foreach (const GcsSyncTargetWidgets &w, gcsSyncTargetWidgets) {
+                w.syncButton->setText(shiftHeld ? "Force Sync" : "Sync");
+            }
+            foreach (const OtherSyncTargetWidgets &w, otherSyncTargetWidgets) {
                 w.syncButton->setText(shiftHeld ? "Force Sync" : "Sync");
             }
         }
@@ -818,15 +822,19 @@ qint64 MainWindow::lookupConvertedFileSyncUpload(const QString &bucket, const QS
     return query.value(0).toLongLong();
 }
 
-void MainWindow::syncOtherTarget(const OtherSyncTarget &target) {
-    QSqlQuery syncedQuery(DB);
-    syncedQuery.prepare("select filePath, fileSize from other_file_sync where bucket=?");
-    syncedQuery.addBindValue(target.bucket);
-    if (!syncedQuery.exec()) return;
-
+void MainWindow::syncOtherTarget(const OtherSyncTarget &target, bool forceSync) {
+    // Left empty when forcing -- OtherFileSyncScanWorker::run() only skips a file that's
+    // already in knownUploads at its current size, so an empty map re-uploads everything.
     QHash<QString, qint64> knownUploads;
-    while (syncedQuery.next()) {
-        knownUploads.insert(syncedQuery.value(0).toString(), syncedQuery.value(1).toLongLong());
+    if (!forceSync) {
+        QSqlQuery syncedQuery(DB);
+        syncedQuery.prepare("select filePath, fileSize from other_file_sync where bucket=?");
+        syncedQuery.addBindValue(target.bucket);
+        if (!syncedQuery.exec()) return;
+
+        while (syncedQuery.next()) {
+            knownUploads.insert(syncedQuery.value(0).toString(), syncedQuery.value(1).toLongLong());
+        }
     }
 
     QString localDirectory = target.localDirectory;
@@ -1369,6 +1377,7 @@ void MainWindow::addOtherSyncTarget(const QString &bucket, const QString &keyFil
     w.keyFileEdit = keyFileEdit;
     w.localFilePathEdit = localFilePathEdit;
     w.nameRegexEdit = nameRegexEdit;
+    w.syncButton = syncButton;
     otherSyncTargetWidgets.append(w);
     restripeOtherSyncTargets();
 
@@ -1394,7 +1403,8 @@ void MainWindow::addOtherSyncTarget(const QString &bucket, const QString &keyFil
         target.keyFile = keyFileEdit->text();
         target.localDirectory = localFilePathEdit->text();
         target.nameRegex = nameRegexEdit->text();
-        syncOtherTarget(target);
+        bool forceSync = QApplication::keyboardModifiers() & Qt::ShiftModifier;
+        syncOtherTarget(target, forceSync);
     });
 
     watchSyncButton->setCheckable(true);
