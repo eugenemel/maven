@@ -196,6 +196,10 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent) {
         getFormValues();
 
         if(guiForm->watchButton->isChecked()) monitor();
+
+        // So eventFilter() sees Shift press/release app-wide, not just while a sync button has focus
+        // (needed to relabel "Sync" to "Force Sync" live as the key is held).
+        qApp->installEventFilter(this);
 }
 
 void MainWindow::setStatus(QString status) {
@@ -222,6 +226,19 @@ void MainWindow::setStatus(QString status) {
             cursor.movePosition(QTextCursor::NextBlock, QTextCursor::KeepAnchor, logDoc->blockCount() - kMaxLogLines);
             cursor.removeSelectedText();
         }
+}
+
+bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
+    if (event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease) {
+        QKeyEvent *keyEvent = static_cast<QKeyEvent*>(event);
+        if (keyEvent->key() == Qt::Key_Shift) {
+            bool shiftHeld = event->type() == QEvent::KeyPress;
+            foreach (const GcsSyncTargetWidgets &w, gcsSyncTargetWidgets) {
+                w.syncButton->setText(shiftHeld ? "Force Sync" : "Sync");
+            }
+        }
+    }
+    return QMainWindow::eventFilter(watched, event);
 }
 
 bool MainWindow::checkParameters() {
@@ -708,7 +725,7 @@ void MainWindow::uploadFileToGcsTarget(const GcsSyncTarget &target, const QStrin
     }
 }
 
-void MainWindow::syncGcsTarget(const GcsSyncTarget &target) {
+void MainWindow::syncGcsTarget(const GcsSyncTarget &target, bool forceSync) {
 
     // Retrieve all necessary DB information on the GUI thread (required per SQL rules)
     QSqlQuery query(DB);
@@ -720,14 +737,18 @@ void MainWindow::syncGcsTarget(const GcsSyncTarget &target) {
         convertedFilenames << query.value(0).toString();
     }
 
-    QSqlQuery syncedQuery(DB);
-    syncedQuery.prepare("select filePath, fileSize from converted_file_sync where bucket=?");
-    syncedQuery.addBindValue(target.bucket);
-    if (!syncedQuery.exec()) return;
-
+    // Left empty when forcing -- SyncScanWorker::evaluateFile() only skips a file that's
+    // already in knownUploads at its current size, so an empty map re-uploads everything.
     QHash<QString, qint64> knownUploads;
-    while (syncedQuery.next()) {
-        knownUploads.insert(syncedQuery.value(0).toString(), syncedQuery.value(1).toLongLong());
+    if (!forceSync) {
+        QSqlQuery syncedQuery(DB);
+        syncedQuery.prepare("select filePath, fileSize from converted_file_sync where bucket=?");
+        syncedQuery.addBindValue(target.bucket);
+        if (!syncedQuery.exec()) return;
+
+        while (syncedQuery.next()) {
+            knownUploads.insert(syncedQuery.value(0).toString(), syncedQuery.value(1).toLongLong());
+        }
     }
 
     //prepare to work in background thread
@@ -1243,6 +1264,7 @@ void MainWindow::addGcsSyncTarget(const QString &bucket, const QString &keyFile,
     w.bucketEdit = bucketEdit;
     w.keyFileEdit = keyFileEdit;
     w.additionalFilesEdit = additionalFilesEdit;
+    w.syncButton = syncButton;
     gcsSyncTargetWidgets.append(w);
     restripeGcsSyncTargets();
 
@@ -1261,7 +1283,8 @@ void MainWindow::addGcsSyncTarget(const QString &bucket, const QString &keyFile,
         target.bucket = bucketEdit->text();
         target.keyFile = keyFileEdit->text();
         target.additionalFiles = additionalFilesEdit->text();
-        syncGcsTarget(target);
+        bool forceSync = QApplication::keyboardModifiers() & Qt::ShiftModifier;
+        syncGcsTarget(target, forceSync);
     });
 }
 

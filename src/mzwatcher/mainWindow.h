@@ -141,6 +141,7 @@ class MainWindow: public QMainWindow {
 				void timerEvent(QTimerEvent *event);
 				bool checkParameters();
 				void closeEvent(QCloseEvent *event);
+				bool eventFilter(QObject *watched, QEvent *event) override;
 
 			private:
 				QWidget* centralWidget;
@@ -213,6 +214,7 @@ class MainWindow: public QMainWindow {
 					QLineEdit* bucketEdit;
 					QLineEdit* keyFileEdit;
 					QLineEdit* additionalFilesEdit;
+					QPushButton* syncButton;
 				};
 				QList<GcsSyncTargetWidgets> gcsSyncTargetWidgets;
 				void addGcsSyncTarget(const QString &bucket, const QString &keyFile, const QString &additionalFiles = QString());
@@ -338,7 +340,7 @@ class MainWindow: public QMainWindow {
 				void uploadFileToGcsTarget(const GcsSyncTarget &target, const QString &sourceFilePath, const QString &localConvertedFile);
 				void recordConvertedFileSyncUpload(const QString &bucket, const QString &filePath, qint64 fileSize);
 				qint64 lookupConvertedFileSyncUpload(const QString &bucket, const QString &filePath);
-				void syncGcsTarget(const GcsSyncTarget &target);
+				void syncGcsTarget(const GcsSyncTarget &target, bool forceSync = false);
 
                 // Issue 872: watch-timer-driven dispatch of a SourceFileScanWorker
 				void enqueueSourceFolderScan();
