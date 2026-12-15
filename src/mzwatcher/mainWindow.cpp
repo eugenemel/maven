@@ -1506,16 +1506,18 @@ void MainWindow::scanOtherSyncTarget(QWidget *rowWidget) {
             if (state.firstDetected.secsTo(now) <= waitTime) continue;
             if (state.lastSizeChangeTime.secsTo(now) <= waitTime) continue;
             if (state.lastUploadedSize == currentSize) continue;
+            if (state.uploadInFlight) continue;
+            state.uploadInFlight = true;
 
             QString objectPath = QDir(target.localDirectory).relativeFilePath(filePath);
             uploadFileToOtherTarget(target, filePath, objectPath, [this, rowWidget, filePath, currentSize, target](bool success) {
-                if (!success) return;
                 for (int j = 0; j < otherSyncTargetWidgets.size(); ++j) {
                     if (otherSyncTargetWidgets[j].rowWidget != rowWidget) continue;
-                    otherSyncTargetWidgets[j].watchedFiles[filePath].lastUploadedSize = currentSize;
+                    otherSyncTargetWidgets[j].watchedFiles[filePath].uploadInFlight = false;
+                    if (success) otherSyncTargetWidgets[j].watchedFiles[filePath].lastUploadedSize = currentSize;
                     break;
                 }
-                recordOtherSyncUpload(target.bucket, target.localDirectory, filePath, currentSize);
+                if (success) recordOtherSyncUpload(target.bucket, target.localDirectory, filePath, currentSize);
             });
         }
         return;

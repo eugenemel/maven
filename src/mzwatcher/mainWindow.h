@@ -241,6 +241,7 @@ class MainWindow: public QMainWindow {
 					QDateTime lastSizeChangeTime;
 					qint64 lastSize = -1;
 					qint64 lastUploadedSize = -1;
+					bool uploadInFlight = false;
 				};
 				struct OtherSyncTargetWidgets {
 					QWidget* rowWidget;
