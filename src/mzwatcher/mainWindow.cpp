@@ -520,7 +520,7 @@ void MainWindow::enqueueSourceFolderScan() {
     SourceFileScanWorker *worker = new SourceFileScanWorker(
             sourceFolder, destFolder, extension, destFileFormat, minFileSize, waitTime, maxDayDiff,
             dbFiles, convertedFiles, firstDetectedTimes, fileList, lastSizeChangeTimes,
-            gcsTargets, convertedFilenames, knownUploadsByBucket,
+            gcsTargets, convertedFilenames, knownUploadsByBucket, outstandingCommandKeys,
             [this](const QString &bucket, const QString &filePath, qint64 fileSize) {
                 recordConvertedFileSyncUpload(bucket, filePath, fileSize);
             });

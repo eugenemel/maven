@@ -624,13 +624,15 @@ public:
                    const QHash<QString, qint64> &fileList, const QHash<QString, QDateTime> &lastSizeChangeTimes,
                    const QVector<GcsTarget> &gcsSyncTargets, const QStringList &convertedFilenames,
                    const QHash<QString, QHash<QString, qint64>> &knownUploadsByBucket,
+                   const QSet<QString> &outstandingCommandKeys,
                    std::function<void(const QString&, const QString&, qint64)> recordUpload)
         : sourceFolder(sourceFolder), destFolder(destFolder), extension(extension), destFileFormat(destFileFormat),
         minFileSize(minFileSize), waitTimeSecs(waitTimeSecs), maxDayDiff(maxDayDiff),
         dbFiles(dbFiles), convertedFiles(convertedFiles), firstDetectedTimes(firstDetectedTimes),
         fileList(fileList), lastSizeChangeTimes(lastSizeChangeTimes),
         gcsSyncTargets(gcsSyncTargets), convertedFilenames(convertedFilenames),
-        knownUploadsByBucket(knownUploadsByBucket), recordUpload(std::move(recordUpload)) {}
+        knownUploadsByBucket(knownUploadsByBucket), outstandingCommandKeys(outstandingCommandKeys),
+        recordUpload(std::move(recordUpload)) {}
 
     MzWatcherBackgroundJob::Type type() const override { return SOURCE_FOLDER_SCAN; }
 
@@ -769,6 +771,9 @@ private:
         QString objectPath = MainWindow::buildGcsObjectPath(destFolder, objectPathSource);
         QStringList command = MainWindow::buildGcsUploadCommand(keyFile, bucket, localFilePath, objectPath);
         if (command.isEmpty()) return;
+        // A large upload from a previous tick may still be queued/running -- skip rebuilding
+        // it here rather than relying on enqueueCommand()'s dedup to silently discard it.
+        if (outstandingCommandKeys.contains(command.join(" "))) return;
 
         CommandJob *job = new CommandJob(command.first(), command.mid(1), CommandJob::FILE_SYNC);
         QString uploadBucket = bucket;
@@ -796,6 +801,7 @@ private:
     QVector<GcsTarget> gcsSyncTargets;
     QStringList convertedFilenames;
     QHash<QString, QHash<QString, qint64>> knownUploadsByBucket;
+    QSet<QString> outstandingCommandKeys;
     std::function<void(const QString&, const QString&, qint64)> recordUpload;
 
     QSet<QString> visitedDirectories;
