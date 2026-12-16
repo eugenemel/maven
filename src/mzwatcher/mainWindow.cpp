@@ -42,11 +42,11 @@ MainWindow::MainWindow(QWidget* parent):QMainWindow(parent) {
         guiForm->extensionEdit->setText(extension);
         guiForm->progressBar->hide();
         guiForm->monitorTimeout->setValue(settings->value("monitorTimeout").toInt());
-        guiForm->converter_waitTime->setValue(settings->value("converter_waitTime").toInt());
-        guiForm->minimumsFileSize->setValue(settings->value("minimumsFileSize").toInt());
+        guiForm->converter_waitTime->setValue(settings->value("converter_waitTime", 5).toInt());
+        guiForm->minimumsFileSize->setValue(settings->value("minimumsFileSize", 10).toInt());
         guiForm->destFileFormatBox->setCurrentText(settings->value("destFileFormat").toString());
         guiForm->makeCopyCheckBox->setChecked(settings->value("makeCopyChecked").toBool());
-        guiForm->processingThreadsSpinBox->setValue(settings->value("processingThreads").toInt());
+        guiForm->processingThreadsSpinBox->setValue(settings->value("processingThreads", 10).toInt());
         guiForm->dayDiffBox->setValue(maxDayDiff);
         guiForm->settingsLocationEdit->setText("\"" + settings->fileName() + "\"");
 
